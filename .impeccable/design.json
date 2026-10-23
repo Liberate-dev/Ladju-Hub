@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-22T20:30:00+07:00",
+  "title": "Design System: Ladju Hub",
+  "extensions": {
+    "colorMeta": {
+      "signal-blue": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "#1d4ed8",
+        "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#eff6ff"]
+      },
+      "workshop-amber": {
+        "role": "secondary",
+        "displayName": "Workshop Amber",
+        "canonical": "#d97706",
+        "tonalRamp": ["#451a03", "#78350f", "#b45309", "#d97706", "#f59e0b", "#fbbf24", "#fde68a", "#fffbeb"]
+      },
+      "emerald-bay": {
+        "role": "tertiary",
+        "displayName": "Emerald Bay",
+        "canonical": "#059669",
+        "tonalRamp": ["#022c22", "#064e3b", "#047857", "#059669", "#10b981", "#34d399", "#a7f3d0", "#ecfdf5"]
+      },
+      "siren-crimson": {
+        "role": "tertiary",
+        "displayName": "Siren Crimson",
+        "canonical": "#dc2626",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fecaca", "#fef2f2"]
+      },
+      "asphalt-ink": {
+        "role": "neutral",
+        "displayName": "Asphalt Ink",
+        "canonical": "#0f172a",
+        "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#475569", "#94a3b8", "#e2e8f0", "#f8fafc"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display Countdown & Metric",
+        "purpose": "Large remaining wait time countdowns and primary district revenue metrics."
+      },
+      "headline": {
+        "displayName": "Panel & Active Step Headline",
+        "purpose": "Section headers and current vehicle service stage titles."
+      },
+      "title": {
+        "displayName": "Card & Item Title",
+        "purpose": "Customer names, Dapoerku menu titles, and ticket headers."
+      },
+      "body": {
+        "displayName": "Accessible Body Copy (16px Floor)",
+        "purpose": "All operational instructions, waiting spot descriptions, and readable customer text."
+      },
+      "label": {
+        "displayName": "Tabular Technical Mono",
+        "purpose": "Vehicle license plates, ticket IDs, countdown minutes, and Rupiah prices."
+      }
+    },
+    "shadows": [
+      {
+        "name": "interactive-lift",
+        "value": "0 8px 20px -6px rgba(15, 23, 42, 0.08)",
+        "purpose": "Active ticket cards and sticky bottom checkout bar."
+      },
+      {
+        "name": "phone-stage-frame",
+        "value": "0 24px 48px -12px rgba(2, 6, 23, 0.45)",
+        "purpose": "Elevates the physical phone bezel inside the Keynote Split-Screen Stage."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Snappy, responsive state transitions for stepper updates and order status progressions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "mobile-customer", "value": "430px" },
+      { "name": "desktop-staff", "value": "1024px" },
+      { "name": "stage-wide", "value": "1440px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast 48px tactile button for primary customer and staff actions.",
+      "html": "<button class=\"ds-btn-primary\">Pesan & Antar ke Kursi</button>",
+      "css": ".ds-btn-primary { background: #1d4ed8; color: #ffffff; padding: 14px 20px; min-height: 48px; border-radius: 12px; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 700; border: none; cursor: pointer; transition: background 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.12s ease; } .ds-btn-primary:hover { background: #1e40af; } .ds-btn-primary:active { transform: translateY(1px) scale(0.99); }"
+    },
+    {
+      "name": "License Plate Badge",
+      "kind": "chip",
+      "refersTo": "card-ticket",
+      "description": "Indonesian physical license plate badge for vehicle identification.",
+      "html": "<span class=\"ds-plate\">N 8842 UV</span>",
+      "css": ".ds-plate { display: inline-flex; align-items: center; background: #0f172a; color: #ffffff; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: 2px solid #334155; letter-spacing: 0.04em; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Transit Bay & Culinary Depot (Industrial Hospitality)",
+    "overview": "Dual-POV Operational & Customer Service Hub combining high-contrast industrial clarity for workshop/logistics tracking with warm, accessible culinary ordering from Dapoerku.",
+    "keyCharacteristics": [
+      "Zero-Friction Accessibility (16px minimum text, 48px minimum button height)",
+      "Strict 4-Color Semantic Status Code (Blue, Amber, Emerald, Crimson)",
+      "Asymmetric Keynote Stage Split-Screen (410px Phone Mockup + Wide Staff Dashboard)",
+      "Tabular Monospace for Vehicle Plates, Ticket IDs, and Rupiah Prices"
+    ],
+    "rules": [
+      {
+        "name": "The Four-Signal Truth Rule",
+        "body": "Empat warna semantik (Biru, Amber, Hijau, Merah) hanya boleh digunakan untuk merepresentasikan status pengerjaan, status pesanan, atau aksi utamanya.",
+        "section": "colors"
+      },
+      {
+        "name": "The Pak Anton 16px Floor Rule",
+        "body": "Pada tampilan Mobile Pelanggan, semua informasi operasional utama wajib berukuran minimal 16px (1rem) dengan ketebalan minimal 500.",
+        "section": "typography"
+      },
+      {
+        "name": "The Cross-POV Pulse Rule",
+        "body": "Ketika staf menekan tombol aksi di dashboard, elemen yang berubah pada layar pelanggan memunculkan efek sorotan transisi agar mata audiens langsung menangkap perubahan real-time tersebut.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do kunci lokasi pengantaran kuliner & ritel secara otomatis berdasarkan atribut waitingSpot dari tiket aktif pelanggan.",
+      "Do gunakan ukuran font minimal 16px dan tombol minimal tinggi 48px pada seluruh alur pemesanan pelanggan.",
+      "Do sinkronisasikan seluruh perubahan data melalui localStorage (ladju_hub_db) sekaligus event listener agar mode Split-Screen maupun 2 Tab ter-update 0ms."
+    ],
+    "donts": [
+      "Don't membagi layar 50% : 50% secara mentah pada mode Split-Screen.",
+      "Don't menggunakan form login/registrasi rumit pada tampilan pelanggan.",
+      "Don't menggunakan warna di luar 4 warna sinyal semantik untuk status tiket atau pesanan makanan."
+    ]
+  }
+}
