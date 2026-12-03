@@ -105,3 +105,49 @@
 .animate-sync-crimson {
   animation: syncPulseCrimson 1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
+
+/* ============================================================================
+   FORMAL A4 EXECUTIVE REPORT PRINT STYLES
+   Hides web UI chrome and renders only the formal paper report when printing
+   ============================================================================ */
+@page {
+  size: A4 portrait;
+  margin: 14mm 14mm 16mm 14mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.printing-formal-report * {
+    visibility: hidden !important;
+  }
+
+  body.printing-formal-report #formal-report-print-root,
+  body.printing-formal-report #formal-report-print-root * {
+    visibility: visible !important;
+  }
+
+  body.printing-formal-report #formal-report-print-root {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .report-section-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

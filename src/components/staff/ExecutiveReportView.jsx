@@ -15,11 +15,13 @@ import {
   QrCode,
   ChartBar,
   FileCsv,
+  FilePdf,
   Printer,
   ListChecks,
-  Eye,
-  Package
+  Eye
 } from '@phosphor-icons/react';
+import FormalReportModal from './FormalReportModal';
+import { exportExecutivePdf } from '../../utils/exportExecutivePdf';
 
 const UNIT_CATEGORY_META = {
   Dapoerku: { label: 'Depot Dapoerku', group: 'Kuliner', color: 'bg-[#d97706]' },
@@ -57,6 +59,8 @@ export default function ExecutiveReportView({
   formatRupiah
 }) {
   const [reportTab, setReportTab] = useState('OVERVIEW'); // 'OVERVIEW' | 'FINANCE' | 'PERFORMANCE' | 'QUEUES'
+  const [showFormalModal, setShowFormalModal] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const analytics = useMemo(() => {
     const allTickets = db.activeTickets || [];
@@ -442,11 +446,33 @@ export default function ExecutiveReportView({
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
-            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#eff6ff] hover:bg-[#dbeafe] text-[#1d4ed8] border border-[#93c5fd] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            disabled={isDownloadingPdf}
+            onClick={async () => {
+              setIsDownloadingPdf(true);
+              try {
+                await exportExecutivePdf({
+                  db,
+                  analytics,
+                  culinaryOrders,
+                  districtOrders,
+                  formatRupiah
+                });
+              } finally {
+                setIsDownloadingPdf(false);
+              }
+            }}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#fef2f2] hover:bg-[#fee2e2] disabled:opacity-60 text-[#b91c1c] border border-[#fca5a5] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+          >
+            <FilePdf size={16} weight="bold" />
+            <span>{isDownloadingPdf ? 'Menyusun PDF...' : 'Unduh PDF Resmi'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowFormalModal(true)}
+            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#0f172a] hover:bg-[#1e293b] text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
           >
             <Printer size={16} weight="bold" />
-            <span>Cetak Laporan</span>
+            <span>Format Laporan &amp; Cetak A4</span>
           </button>
         </div>
       </div>
@@ -1110,6 +1136,16 @@ export default function ExecutiveReportView({
           </div>
         </section>
       )}
+
+      <FormalReportModal
+        isOpen={showFormalModal}
+        onClose={() => setShowFormalModal(false)}
+        db={db}
+        analytics={analytics}
+        culinaryOrders={culinaryOrders}
+        districtOrders={districtOrders}
+        formatRupiah={formatRupiah}
+      />
     </div>
   );
 }
