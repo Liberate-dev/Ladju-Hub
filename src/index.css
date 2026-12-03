@@ -120,12 +120,26 @@
   body {
     background: #ffffff !important;
     color: #0f172a !important;
+    overflow: visible !important;
+    height: auto !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
   body.printing-formal-report * {
     visibility: hidden !important;
+  }
+
+  body.printing-formal-report #formal-report-modal-overlay,
+  body.printing-formal-report #formal-report-modal-shell,
+  body.printing-formal-report #formal-report-scroll-container {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
   }
 
   body.printing-formal-report #formal-report-print-root,
@@ -135,7 +149,8 @@
 
   body.printing-formal-report #formal-report-print-root {
     position: absolute !important;
-    inset: 0 !important;
+    top: 0 !important;
+    left: 0 !important;
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
