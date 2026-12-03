@@ -19,7 +19,8 @@ export function mapTicketFromDb(row) {
     confirmationNote: row.confirmation_note || '',
     needAssistance: Boolean(row.need_assistance),
     assistanceNote: row.assistance_note || '',
-    updatedAt: row.updated_at || ''
+    updatedAt: row.updated_at || '',
+    createdAtTs: row.created_at_ts || null
   };
 }
 
@@ -58,7 +59,8 @@ export function mapOrderFromDb(row) {
     totalPrice: Number(row.total_price ?? 0),
     paymentMethod: row.payment_method,
     status: row.status,
-    createdAt: row.created_at || ''
+    createdAt: row.created_at || '',
+    createdAtTs: row.created_at_ts || null
   };
 }
 

@@ -27,11 +27,13 @@ import {
   Package,
   ClipboardText,
   Plus,
-  LockKey
+  LockKey,
+  Eye
 } from '@phosphor-icons/react';
 import { useLadju } from '../context/LadjuContext';
 import { useAuth } from '../context/AuthContext';
 import MitraLoginView from './staff/MitraLoginView';
+import ExecutiveReportView from './staff/ExecutiveReportView';
 import { SignOut, UserCircle } from '@phosphor-icons/react';
 
 function formatRupiah(amount) {
@@ -78,9 +80,9 @@ const STAFF_ROLES = [
   },
   {
     key: 'ALL',
-    label: 'Manajer Kawasan (Executive Overview)',
-    shortLabel: 'Semua Unit',
-    desc: 'Pantauan menyeluruh seluruh unit layanan dan metrik sinergi ekonomi internal kawasan.',
+    label: 'Manajer Kawasan (Laporan & Audit Eksekutif)',
+    shortLabel: 'Laporan & Semua Unit',
+    desc: 'Laporan keuangan, performa & kecepatan layanan tiap mitra, serta pantauan antrean lintas unit (Read-Only).',
     icon: SquaresFour,
     badgeColor: 'bg-[#0f172a] text-white'
   }
@@ -189,6 +191,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
   });
 
   const isExecutive = !user || user.unitRole === 'ADMIN_ALL';
+  const isReadOnly = isExecutive;
   const effectiveRole = isExecutive ? staffRole : user.unitRole;
 
   useEffect(() => {
@@ -234,9 +237,10 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
     setStaffRole(roleKey);
   };
 
-  // Submit Handlers per Domain
+  // Submit Handlers per Domain (strictly blocked in Read-Only Executive mode)
   const handleAddLogisticsTicket = (e) => {
     e.preventDefault();
+    if (isReadOnly) return;
     if (!logisticsForm.customerName.trim() || !logisticsForm.vehicleNo.trim()) return;
     registerNewTicket({
       customerName: logisticsForm.customerName,
@@ -259,6 +263,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
 
   const handleAddBuildingMaterial = (e) => {
     e.preventDefault();
+    if (isReadOnly) return;
     if (!buildingItemForm.name.trim()) return;
     addCatalogItem({
       name: buildingItemForm.name,
@@ -282,6 +287,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
 
   const handleAddWorkshopTicket = (e) => {
     e.preventDefault();
+    if (isReadOnly) return;
     if (!workshopForm.customerName.trim() || !workshopForm.vehicleNo.trim()) return;
     registerNewTicket({
       customerName: workshopForm.customerName,
@@ -304,6 +310,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
 
   const handleAddCulinaryMenu = (e) => {
     e.preventDefault();
+    if (isReadOnly) return;
     if (!culinaryForm.name.trim()) return;
     addCatalogItem({
       name: culinaryForm.name,
@@ -329,6 +336,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
 
   const handleAddDistrictProduct = (e) => {
     e.preventDefault();
+    if (isReadOnly) return;
     if (!districtItemForm.name.trim()) return;
     addCatalogItem({
       name: districtItemForm.name,
@@ -417,13 +425,19 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                 <u>{ticket.waitingSpot}</u>
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => resolveStaffAssistance(ticket.ticketId)}
-              className="px-3 py-1.5 rounded-lg bg-[#d97706] hover:bg-[#b45309] text-white text-xs font-extrabold shrink-0 cursor-pointer"
-            >
-              Tangani Panggilan
-            </button>
+            {isReadOnly ? (
+              <span className="px-2.5 py-1 rounded-lg bg-white border border-[#f59e0b] text-[#b45309] text-[11px] font-extrabold shrink-0">
+                Menunggu Staf Unit
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => resolveStaffAssistance(ticket.ticketId)}
+                className="px-3 py-1.5 rounded-lg bg-[#d97706] hover:bg-[#b45309] text-white text-xs font-extrabold shrink-0 cursor-pointer"
+              >
+                Tangani Panggilan
+              </button>
+            )}
           </div>
         )}
 
@@ -478,7 +492,18 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
             })}
           </div>
 
-          {/* Domain-Accurate 1-Click Action Controls */}
+          {/* Domain-Accurate 1-Click Action Controls (Hidden in Admin Read-Only Mode) */}
+          {isReadOnly ? (
+            <div className="pt-3 border-t border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748b] font-semibold">
+              <span className="inline-flex items-center gap-1.5 text-[#1e40af]">
+                <Eye size={15} weight="bold" />
+                Mode Pantau Eksekutif (Read-Only) — Kontrol tahap hanya oleh staf unit
+              </span>
+              <span className="font-mono-tabular text-[11px] text-[#64748b]">
+                Update: {ticket.updatedAt || '-'}
+              </span>
+            </div>
+          ) : (
           <div className="pt-3 border-t border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
@@ -541,6 +566,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
               </span>
             </button>
           </div>
+          )}
         </div>
       </article>
     );
@@ -667,7 +693,20 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
           </div>
         </div>
 
-        {/* Domain-Specific Action Buttons (Dapoerku Cooking vs District Retail Packing/Loading) */}
+        {/* Domain-Specific Action Buttons (Hidden in Admin Read-Only Mode) */}
+        {isReadOnly ? (
+          <div className="pt-2.5 border-t border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748b] font-semibold">
+            <span className="inline-flex items-center gap-1.5 text-[#1e40af]">
+              <Eye size={15} weight="bold" />
+              Mode Pantau Read-Only — Status dikelola oleh staf {isDistrict ? 'Ritel Distrik' : 'Dapoerku & Jus'}
+            </span>
+            {order.createdAt && (
+              <span className="font-mono-tabular text-[11px] text-[#64748b]">
+                Masuk: {order.createdAt}
+              </span>
+            )}
+          </div>
+        ) : (
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
@@ -726,6 +765,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
             <span>{isDistrict ? 'Selesai Dimuat' : 'Selesai Saji'}</span>
           </button>
         </div>
+        )}
       </article>
     );
   };
@@ -816,6 +856,17 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                 </button>
               );
             })}
+            <div className="col-span-2 sm:col-span-3 xl:col-span-5 mt-1 px-3 py-2 rounded-xl bg-[#eff6ff] border border-[#bfdbfe] flex flex-wrap items-center justify-between gap-2 text-xs text-[#1e40af] font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <Eye size={15} weight="bold" className="shrink-0" />
+                <span>
+                  <strong>Mode Pantau &amp; Audit Eksekutif (Read-Only):</strong> Anda dapat membuka seluruh halaman unit mitra &amp; laporan kawasan tanpa dapat mengubah status pesanan atau tiket.
+                </span>
+              </span>
+              <span className="font-mono-tabular text-[11px] px-2 py-0.5 rounded-md bg-white border border-[#bfdbfe] font-extrabold">
+                AKSES: AUDIT READ-ONLY
+              </span>
+            </div>
           </div>
         ) : (
           <div className="pt-2 border-t border-[#e2e8f0] flex items-center justify-between text-xs text-slate-600">
@@ -855,6 +906,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                 </div>
               </div>
 
+              {!isReadOnly && (
               <button
                 type="button"
                 onClick={() => setShowLogisticsForm((prev) => !prev)}
@@ -867,10 +919,11 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                     : '+ Input Surat Jalan / Bongkar Muat'}
                 </span>
               </button>
+              )}
             </div>
 
             {/* Dedicated Form: Input Surat Jalan (DO) & Bongkar Muat Truk */}
-            {showLogisticsForm && (
+            {!isReadOnly && showLogisticsForm && (
               <form
                 onSubmit={handleAddLogisticsTicket}
                 className="bg-white border-2 border-[#1d4ed8] rounded-2xl p-4 space-y-4"
@@ -998,6 +1051,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                     </p>
                   </div>
                 </div>
+                {!isReadOnly && (
                 <button
                   type="button"
                   onClick={() => setShowBuildingItemForm((prev) => !prev)}
@@ -1006,9 +1060,10 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                   <Plus size={14} weight="bold" />
                   <span>{showBuildingItemForm ? 'Tutup' : 'Tambah Material'}</span>
                 </button>
+                )}
               </div>
 
-              {showBuildingItemForm && (
+              {!isReadOnly && showBuildingItemForm && (
                 <form
                   onSubmit={handleAddBuildingMaterial}
                   className="bg-[#f8fafc] border-2 border-[#1d4ed8] rounded-xl p-3.5 space-y-3"
@@ -1094,6 +1149,17 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                           {formatRupiah(item.price)}
                         </div>
                       </div>
+                      {isReadOnly ? (
+                        <span
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold border ${
+                            item.available !== false
+                              ? 'bg-[#ecfdf5] text-[#059669] border-[#6ee7b7]'
+                              : 'bg-[#fee2e2] text-[#dc2626] border-[#fca5a5]'
+                          }`}
+                        >
+                          {item.available !== false ? 'Stok Tersedia' : 'Stok Habis'}
+                        </span>
+                      ) : (
                       <button
                         type="button"
                         onClick={() => toggleCatalogItemAvailability(item.id)}
@@ -1105,6 +1171,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                       >
                         {item.available !== false ? 'Stok Tersedia' : 'Stok Habis'}
                       </button>
+                      )}
                     </div>
                   ))}
               </div>
@@ -1135,6 +1202,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                 </div>
               </div>
 
+              {!isReadOnly && (
               <button
                 type="button"
                 onClick={() => setShowWorkshopForm((prev) => !prev)}
@@ -1147,10 +1215,11 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                     : '+ Input Work Order Servis Motor'}
                 </span>
               </button>
+              )}
             </div>
 
             {/* Dedicated Form: Work Order Servis Motor Baru */}
-            {showWorkshopForm && (
+            {!isReadOnly && showWorkshopForm && (
               <form
                 onSubmit={handleAddWorkshopTicket}
                 className="bg-white border-2 border-[#d97706] rounded-2xl p-4 space-y-4"
@@ -1371,6 +1440,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                   </div>
                 </div>
 
+                {!isReadOnly && (
                 <button
                   type="button"
                   onClick={() => setShowCulinaryForm((prev) => !prev)}
@@ -1379,10 +1449,11 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                   <Plus size={14} weight="bold" />
                   <span>{showCulinaryForm ? 'Tutup Form' : 'Tambah Menu Baru'}</span>
                 </button>
+                )}
               </div>
 
               {/* Dedicated Form: Tambah Menu Kuliner / Jus Baru */}
-              {showCulinaryForm && (
+              {!isReadOnly && showCulinaryForm && (
                 <form
                   onSubmit={handleAddCulinaryMenu}
                   className="bg-[#fffbeb] border-2 border-[#d97706] rounded-xl p-3.5 space-y-3"
@@ -1516,6 +1587,17 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                           {formatRupiah(item.price)}
                         </div>
                       </div>
+                      {isReadOnly ? (
+                        <span
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold border ${
+                            item.available !== false
+                              ? 'bg-[#ecfdf5] text-[#059669] border-[#6ee7b7]'
+                              : 'bg-[#fee2e2] text-[#dc2626] border-[#fca5a5]'
+                          }`}
+                        >
+                          {item.available !== false ? 'Tersedia' : 'Habis'}
+                        </span>
+                      ) : (
                       <button
                         type="button"
                         onClick={() => toggleCatalogItemAvailability(item.id)}
@@ -1527,6 +1609,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                       >
                         {item.available !== false ? 'Tersedia' : 'Habis'}
                       </button>
+                      )}
                     </div>
                   ))}
               </div>
@@ -1591,6 +1674,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                   </div>
                 </div>
 
+                {!isReadOnly && (
                 <button
                   type="button"
                   onClick={() => setShowDistrictItemForm((prev) => !prev)}
@@ -1599,10 +1683,11 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                   <Plus size={14} weight="bold" />
                   <span>{showDistrictItemForm ? 'Tutup Form' : 'Tambah Produk Ritel'}</span>
                 </button>
+                )}
               </div>
 
               {/* Dedicated Form: Tambah Produk Ritel Distrik Baru */}
-              {showDistrictItemForm && (
+              {!isReadOnly && showDistrictItemForm && (
                 <form
                   onSubmit={handleAddDistrictProduct}
                   className="bg-[#ecfdf5] border-2 border-[#059669] rounded-xl p-3.5 space-y-3"
@@ -1722,6 +1807,17 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                           {formatRupiah(item.price)}
                         </div>
                       </div>
+                      {isReadOnly ? (
+                        <span
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold border ${
+                            item.available !== false
+                              ? 'bg-[#ecfdf5] text-[#059669] border-[#6ee7b7]'
+                              : 'bg-[#fee2e2] text-[#dc2626] border-[#fca5a5]'
+                          }`}
+                        >
+                          {item.available !== false ? 'Stok Siap' : 'Stok Habis'}
+                        </span>
+                      ) : (
                       <button
                         type="button"
                         onClick={() => toggleCatalogItemAvailability(item.id)}
@@ -1733,6 +1829,7 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
                       >
                         {item.available !== false ? 'Stok Siap' : 'Stok Habis'}
                       </button>
+                      )}
                     </div>
                   ))}
               </div>
@@ -1742,108 +1839,19 @@ function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
       )}
 
       {/* =====================================================================
-          ROLE 5: MANAJER KAWASAN (EXECUTIVE OVERVIEW SEMUA UNIT)
+          ROLE 5: MANAJER KAWASAN (LAPORAN KEUANGAN, KINERJA MITRA & ANTREAN)
          ===================================================================== */}
       {effectiveRole === 'ALL' && (
-        <div className="space-y-6">
-          <section
-            aria-label="Metrik Sinergi Ekonomi Internal"
-            className="bg-white border border-[#cbd5e1] rounded-2xl grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#e2e8f0]"
-          >
-            <div className="p-4 sm:p-5 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold text-[#475569] block">
-                  Pengunjung Menunggu Aktif
-                </span>
-                <span className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#0f172a] mt-1 block">
-                  {totalWaitingVisitors} Unit
-                </span>
-                <span className="text-xs font-medium text-[#64748b] mt-0.5 block">
-                  {logisticsTickets.length} Truk Logistik • {workshopTickets.length} Motor Servis
-                </span>
-              </div>
-              <div className="w-11 h-11 rounded-xl bg-[#eff6ff] text-[#1d4ed8] flex items-center justify-center shrink-0">
-                <Users size={24} weight="bold" />
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-5 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold text-[#475569] block">
-                  Konversi Cross-Selling Kawasan
-                </span>
-                <span className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#d97706] mt-1 block">
-                  {conversionRate}%
-                </span>
-                <span className="text-xs font-medium text-[#64748b] mt-0.5 block">
-                  {ticketsWithOrders} dari {totalWaitingVisitors} pelanggan berbelanja
-                </span>
-              </div>
-              <div className="w-11 h-11 rounded-xl bg-[#fffbeb] text-[#d97706] flex items-center justify-center shrink-0">
-                <TrendUp size={24} weight="bold" />
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-5 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold text-[#475569] block">
-                  Perputaran Ekonomi Internal
-                </span>
-                <span className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#059669] mt-1 block">
-                  {formatRupiah(totalInternalRevenue)}
-                </span>
-                <span className="text-xs font-medium text-[#64748b] mt-0.5 block">
-                  Dapoerku ({culinaryOrders.length}) &amp; Ritel ({districtOrders.length})
-                </span>
-              </div>
-              <div className="w-11 h-11 rounded-xl bg-[#ecfdf5] text-[#059669] flex items-center justify-center shrink-0">
-                <CurrencyCircleDollar size={24} weight="bold" />
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-5 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold text-[#475569] block">
-                  Pesanan Sedang Diproses
-                </span>
-                <span className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#0f172a] mt-1 block">
-                  {activeOrdersCount} Aktif
-                </span>
-                <span className="text-xs font-medium text-[#64748b] mt-0.5 block">
-                  Total {db.fnbOrders.length} transaksi lintas unit
-                </span>
-              </div>
-              <div className="w-11 h-11 rounded-xl bg-[#f1f5f9] text-[#0f172a] flex items-center justify-center shrink-0">
-                <ForkKnife size={24} weight="bold" />
-              </div>
-            </div>
-          </section>
-
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-            <div className="xl:col-span-6 space-y-4">
-              <h2 className="text-lg font-extrabold text-[#0f172a]">
-                Semua Antrean Layanan Kendaraan ({db.activeTickets.length})
-              </h2>
-              {db.activeTickets.map(renderTicketCard)}
-            </div>
-
-            <div className="xl:col-span-6 space-y-6">
-              <div className="space-y-3">
-                <h2 className="text-lg font-extrabold text-[#d97706]">
-                  Antrean Kuliner Dapoerku &amp; Jus ({culinaryOrders.length})
-                </h2>
-                {culinaryOrders.map((o) => renderOrderCard(o, 'CULINARY'))}
-              </div>
-
-              <div className="space-y-3">
-                <h2 className="text-lg font-extrabold text-[#059669]">
-                  Antrean Barang Ritel Distrik ({districtOrders.length})
-                </h2>
-                {districtOrders.map((o) => renderOrderCard(o, 'DISTRICT'))}
-              </div>
-            </div>
-          </div>
-        </div>
+        <ExecutiveReportView
+          db={db}
+          logisticsTickets={logisticsTickets}
+          workshopTickets={workshopTickets}
+          culinaryOrders={culinaryOrders}
+          districtOrders={districtOrders}
+          renderTicketCard={renderTicketCard}
+          renderOrderCard={renderOrderCard}
+          formatRupiah={formatRupiah}
+        />
       )}
     </div>
   );
