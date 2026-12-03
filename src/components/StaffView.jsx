@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Wrench,
   Truck,
@@ -26,7 +26,8 @@ import {
   Toolbox,
   Package,
   ClipboardText,
-  Plus
+  Plus,
+  LockKey
 } from '@phosphor-icons/react';
 import { useLadju } from '../context/LadjuContext';
 import { useAuth } from '../context/AuthContext';
@@ -91,6 +92,11 @@ export default function StaffView({ isEmbeddedStage = false }) {
   if (!isEmbeddedStage && !isAuthenticated) {
     return <MitraLoginView />;
   }
+
+  return <StaffDashboard isEmbeddedStage={isEmbeddedStage} user={user} logout={logout} />;
+}
+
+function StaffDashboard({ isEmbeddedStage = false, user, logout }) {
   const {
     db,
     selectedTicketId,
@@ -182,8 +188,20 @@ export default function StaffView({ isEmbeddedStage = false }) {
     desc: ''
   });
 
+  const isExecutive = !user || user.unitRole === 'ADMIN_ALL';
+  const effectiveRole = isExecutive ? staffRole : user.unitRole;
+
+  useEffect(() => {
+    if (!user?.unitRole) return;
+    if (user.unitRole === 'ADMIN_ALL') {
+      setStaffRole('ALL');
+    } else {
+      setStaffRole(user.unitRole);
+    }
+  }, [user?.unitRole, setStaffRole]);
+
   const activeRoleMeta =
-    STAFF_ROLES.find((r) => r.key === staffRole) || STAFF_ROLES[0];
+    STAFF_ROLES.find((r) => r.key === effectiveRole) || STAFF_ROLES[0];
 
   // Strict Domain Filtering for Tickets
   const logisticsTickets = db.activeTickets.filter(
@@ -212,28 +230,8 @@ export default function StaffView({ isEmbeddedStage = false }) {
   const activeOrdersCount = db.fnbOrders.filter((o) => o.status !== 'COMPLETED').length;
 
   const handleSelectRoleManual = (roleKey) => {
+    if (!isExecutive) return;
     setStaffRole(roleKey);
-    if (roleKey === 'LOGISTICS') {
-      const logTicket = db.activeTickets.find((t) => t.personaType === 'logistics');
-      if (logTicket) setSelectedTicketId(logTicket.ticketId);
-      if (customerSection !== 'HOME') {
-        setCustomerSection('LOGISTICS');
-      }
-    } else if (roleKey === 'WORKSHOP') {
-      const srvTicket = db.activeTickets.find((t) => t.personaType === 'vehicle_owner');
-      if (srvTicket) setSelectedTicketId(srvTicket.ticketId);
-      if (customerSection !== 'HOME') {
-        setCustomerSection('WORKSHOP');
-      }
-    } else if (roleKey === 'DAPOERKU') {
-      if (customerSection !== 'CULINARY' && customerSection !== 'ORDERS') {
-        setCustomerSection('CULINARY');
-      }
-    } else if (roleKey === 'DISTRICT') {
-      if (customerSection !== 'DISTRICT') {
-        setCustomerSection('DISTRICT');
-      }
-    }
   };
 
   // Submit Handlers per Domain
@@ -784,46 +782,61 @@ export default function StaffView({ isEmbeddedStage = false }) {
           </div>
         </div>
 
-        {/* 5 Staff Unit Tabs */}
-        <div
-          role="tablist"
-          aria-label="Pilih Peran / Unit Staf Kawasan Ladju"
-          className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 pt-2 border-t border-[#e2e8f0]"
-        >
-          {(user && user.unitRole !== 'ADMIN_ALL' ? STAFF_ROLES.filter(r => r.key === user.unitRole) : STAFF_ROLES).map((role) => {
-            const IconComp = role.icon;
-            const active = staffRole === role.key;
-            return (
-              <button
-                key={role.key}
-                role="tab"
-                aria-selected={active}
-                type="button"
-                onClick={() => handleSelectRoleManual(role.key)}
-                className={`min-h-[46px] px-3 py-2 rounded-xl text-left flex items-center gap-2.5 border transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#0f172a] text-white border-[#0f172a]'
-                    : 'bg-[#f8fafc] text-[#334155] border-[#cbd5e1] hover:bg-[#f1f5f9]'
-                }`}
-              >
-                <IconComp
-                  size={18}
-                  weight="bold"
-                  className={active ? 'text-[#60a5fa] shrink-0' : 'text-[#475569] shrink-0'}
-                />
-                <span className="text-xs font-extrabold leading-tight">
-                  {role.shortLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Role Isolation Bar: 5 Tabs for Admin, Locked Unit Badge for Mitra */}
+        {isExecutive ? (
+          <div
+            role="tablist"
+            aria-label="Pilih Peran / Unit Staf Kawasan Ladju"
+            className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 pt-2 border-t border-[#e2e8f0]"
+          >
+            {STAFF_ROLES.map((role) => {
+              const IconComp = role.icon;
+              const active = effectiveRole === role.key;
+              return (
+                <button
+                  key={role.key}
+                  role="tab"
+                  aria-selected={active}
+                  type="button"
+                  onClick={() => handleSelectRoleManual(role.key)}
+                  className={`min-h-[46px] px-3 py-2 rounded-xl text-left flex items-center gap-2.5 border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#0f172a] text-white border-[#0f172a]'
+                      : 'bg-[#f8fafc] text-[#334155] border-[#cbd5e1] hover:bg-[#f1f5f9]'
+                  }`}
+                >
+                  <IconComp
+                    size={18}
+                    weight="bold"
+                    className={active ? 'text-[#60a5fa] shrink-0' : 'text-[#475569] shrink-0'}
+                  />
+                  <span className="text-xs font-extrabold leading-tight">
+                    {role.shortLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="pt-2 border-t border-[#e2e8f0] flex items-center justify-between text-xs text-slate-600">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <LockKey size={15} weight="bold" className="text-blue-600" />
+              <span>
+                Akses Akun Terisolasi: Anda login khusus untuk unit{' '}
+                <strong className="text-slate-900">{activeRoleMeta.shortLabel}</strong>
+              </span>
+            </div>
+            <span className="hidden sm:inline font-mono-tabular text-[11px] text-slate-400">
+              ROLE: {effectiveRole}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* =====================================================================
           ROLE 1: STAF TOKO BANGUNAN & DERMAGA LOGISTIK (BONGKAR MUAT)
          ===================================================================== */}
-      {staffRole === 'LOGISTICS' && (
+      {effectiveRole === 'LOGISTICS' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Left 7 Cols: Antrean Dermaga Bongkar Muat + Form Surat Jalan */}
           <div className="xl:col-span-7 space-y-4">
@@ -1103,7 +1116,7 @@ export default function StaffView({ isEmbeddedStage = false }) {
       {/* =====================================================================
           ROLE 2: STAF MEKANIK & KASIR BENGKEL MOTOR
          ===================================================================== */}
-      {staffRole === 'WORKSHOP' && (
+      {effectiveRole === 'WORKSHOP' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Left 7 Cols: Antrean Servis Bengkel Motor + Form Work Order Servis */}
           <div className="xl:col-span-7 space-y-4">
@@ -1305,7 +1318,7 @@ export default function StaffView({ isEmbeddedStage = false }) {
       {/* =====================================================================
           ROLE 3: STAF DAPOERKU & TOKO JUS BUAH (STRICTLY CULINARY ONLY)
          ===================================================================== */}
-      {staffRole === 'DAPOERKU' && (
+      {effectiveRole === 'DAPOERKU' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Left 7 Cols: Antrean Masak Dapoerku & Jus Buah */}
           <div className="xl:col-span-7 space-y-4">
@@ -1525,7 +1538,7 @@ export default function StaffView({ isEmbeddedStage = false }) {
       {/* =====================================================================
           ROLE 4: STAF RITEL DISTRIK (STRICTLY RETAIL / VEHICLE LOADING ONLY)
          ===================================================================== */}
-      {staffRole === 'DISTRICT' && (
+      {effectiveRole === 'DISTRICT' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Left 7 Cols: Antrean Pesanan Barang Ritel Distrik ONLY */}
           <div className="xl:col-span-7 space-y-4">
@@ -1731,7 +1744,7 @@ export default function StaffView({ isEmbeddedStage = false }) {
       {/* =====================================================================
           ROLE 5: MANAJER KAWASAN (EXECUTIVE OVERVIEW SEMUA UNIT)
          ===================================================================== */}
-      {staffRole === 'ALL' && (
+      {effectiveRole === 'ALL' && (
         <div className="space-y-6">
           <section
             aria-label="Metrik Sinergi Ekonomi Internal"
