@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { STORAGE_KEY, INITIAL_SEED_DATA } from '../data/seedData';
+import { apiService } from '../services/apiService';
 
 const LadjuContext = createContext(null);
 
@@ -12,19 +13,53 @@ function getNowWIB() {
 
 function detectInitialPov() {
   if (typeof window === 'undefined') return 'customer';
-  const host = window.location.hostname.toLowerCase();
   const path = window.location.pathname.toLowerCase();
+  const host = window.location.hostname.toLowerCase();
   const params = new URLSearchParams(window.location.search);
   const povParam = (params.get('pov') || '').toLowerCase();
 
   if (povParam === 'split') return 'split';
-  if (host.startsWith('staff.') || path.startsWith('/staff') || povParam === 'staff') {
+  if (
+    path.startsWith('/mitra') ||
+    path.startsWith('/staff') ||
+    host.startsWith('mitra.') ||
+    host.startsWith('staff.') ||
+    povParam === 'staff'
+  ) {
     return 'staff';
   }
-  if (host.startsWith('customer.') || path.startsWith('/customer') || povParam === 'customer') {
-    return 'customer';
-  }
   return 'customer';
+}
+
+function detectInitialTicket() {
+  if (typeof window === 'undefined') return 'TRK-104';
+  const params = new URLSearchParams(window.location.search);
+  return params.get('ticket') || 'TRK-104';
+}
+
+function detectInitialSection() {
+  if (typeof window === 'undefined') return 'HOME';
+  const params = new URLSearchParams(window.location.search);
+  const s = params.get('section');
+  if (s) return s.toUpperCase();
+  return 'HOME';
+}
+
+function detectInitialStaffRole() {
+  if (typeof window === 'undefined') return 'LOGISTICS';
+  const params = new URLSearchParams(window.location.search);
+  const r = params.get('role');
+  if (r) return r.toUpperCase();
+  return 'LOGISTICS';
+}
+
+function detectInitialAutoAlign() {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('autoAlign')) {
+    return params.get('autoAlign') === 'true' || params.get('autoAlign') === '1';
+  }
+  return false;
 }
 
 function loadDatabase() {
@@ -44,7 +79,6 @@ function loadDatabase() {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_SEED_DATA));
       return INITIAL_SEED_DATA;
     }
-    // Upgrade legacy seed data if orderScope is missing on orders
     const upgradedOrders = parsed.fnbOrders.map((ord) => {
       if (ord.orderScope) return ord;
       const isDistrict = ord.items?.some(
@@ -70,19 +104,26 @@ function loadDatabase() {
 
 export function LadjuProvider({ children }) {
   const [db, setDb] = useState(() => loadDatabase());
-  const [povMode, setPovModeState] = useState(() => detectInitialPov());
-  const [selectedTicketId, setSelectedTicketId] = useState('TRK-104');
+  const dbRef = useRef(db);
+  useEffect(() => {
+    dbRef.current = db;
+  }, [db]);
 
-  // Customer Navigation Domain ('HOME' | 'SERVICE' | 'CULINARY' | 'DISTRICT' | 'ORDERS')
-  const [customerSection, setCustomerSection] = useState('HOME');
+  const [povMode, setPovModeState] = useState(() => detectInitialPov());
+  const [selectedTicketId, setSelectedTicketId] = useState(() => detectInitialTicket());
+
+  // Customer Navigation Domain ('HOME' | 'WORKSHOP' | 'LOGISTICS' | 'CULINARY' | 'DISTRICT' | 'ORDERS')
+  const [customerSection, setCustomerSection] = useState(() => detectInitialSection());
 
   // Staff Role / Unit View ('LOGISTICS' | 'WORKSHOP' | 'DAPOERKU' | 'DISTRICT' | 'ALL')
-  const [staffRole, setStaffRole] = useState('LOGISTICS');
-  const [autoAlignStaff, setAutoAlignStaff] = useState(true);
+  const [staffRole, setStaffRole] = useState(() => detectInitialStaffRole());
+  const [autoAlignStaff, setAutoAlignStaff] = useState(() => detectInitialAutoAlign());
 
   const [lastSyncEvent, setLastSyncEvent] = useState({
     id: 'init',
-    label: 'localStorage (ladju_hub_db) aktif & tersinkronisasi',
+    label: apiService.isConfigured()
+      ? 'Menghubungkan ke Supabase PostgreSQL & Realtime...'
+      : 'Mode lokal aktif (Supabase belum dikonfigurasi)',
     tone: 'blue',
     targetId: null,
     timestamp: Date.now()
@@ -92,8 +133,14 @@ export function LadjuProvider({ children }) {
     setPovModeState(mode);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
-      url.searchParams.set('pov', mode);
-      window.history.replaceState({}, '', url.toString());
+      if (mode === 'customer') {
+        url.pathname = '/';
+        url.searchParams.delete('pov');
+      } else if (mode === 'staff') {
+        url.pathname = '/mitra';
+        url.searchParams.delete('pov');
+      }
+      window.history.pushState({}, '', url.toString());
     }
   }, []);
 
@@ -112,8 +159,7 @@ export function LadjuProvider({ children }) {
       setDb((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         try {
-          const serialized = JSON.stringify(next);
-          window.localStorage.setItem(STORAGE_KEY, serialized);
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         } catch (err) {
           console.error('Failed saving ladju_hub_db to localStorage:', err);
         }
@@ -126,22 +172,124 @@ export function LadjuProvider({ children }) {
     [triggerSyncPulse]
   );
 
-  // Listen to cross-tab storage events
+  // Sync with Supabase PostgreSQL & Realtime Channels
   useEffect(() => {
+    let isMounted = true;
+
+    // 1. Initial Fetch from Supabase
+    if (apiService.isConfigured()) {
+      apiService.fetchInitialData().then((serverData) => {
+        if (isMounted && serverData) {
+          setDb(serverData);
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(serverData));
+          } catch {
+            // ignore storage quota errors
+          }
+          triggerSyncPulse('Tersinkronisasi dengan Supabase PostgreSQL', 'emerald', null);
+        }
+      });
+    }
+
+    // 2. Supabase Realtime Subscriptions (postgres_changes)
+    const unsubscribeRealtime = apiService.subscribeRealtime({
+      onTicketChange: (eventType, ticket) => {
+        if (!isMounted) return;
+        persistAndBroadcast((prev) => {
+          if (eventType === 'DELETE') {
+            return {
+              ...prev,
+              activeTickets: prev.activeTickets.filter((t) => t.ticketId !== ticket.ticketId)
+            };
+          }
+          const exists = prev.activeTickets.some((t) => t.ticketId === ticket.ticketId);
+          return {
+            ...prev,
+            activeTickets: exists
+              ? prev.activeTickets.map((t) => (t.ticketId === ticket.ticketId ? ticket : t))
+              : [...prev.activeTickets, ticket]
+          };
+        });
+        const tone = ticket.needConfirmation ? 'crimson' : 'amber';
+        triggerSyncPulse(
+          `Realtime: ${ticket.ticketId} (${ticket.steps[ticket.stepIndex] || ticket.status})`,
+          tone,
+          ticket.ticketId
+        );
+      },
+      onOrderChange: (eventType, order) => {
+        if (!isMounted) return;
+        persistAndBroadcast((prev) => {
+          if (eventType === 'DELETE') {
+            return {
+              ...prev,
+              fnbOrders: prev.fnbOrders.filter((o) => o.orderId !== order.orderId)
+            };
+          }
+          const exists = prev.fnbOrders.some((o) => o.orderId === order.orderId);
+          return {
+            ...prev,
+            fnbOrders: exists
+              ? prev.fnbOrders.map((o) => (o.orderId === order.orderId ? order : o))
+              : [order, ...prev.fnbOrders]
+          };
+        });
+        triggerSyncPulse(
+          `Realtime Pesanan: ${order.orderId} -> ${order.status}`,
+          order.status === 'COMPLETED' || order.status === 'DELIVERING' ? 'emerald' : 'amber',
+          order.orderId
+        );
+      },
+      onCatalogChange: (eventType, item) => {
+        if (!isMounted) return;
+        persistAndBroadcast((prev) => {
+          if (eventType === 'DELETE') {
+            return {
+              ...prev,
+              catalogItems: prev.catalogItems.filter((i) => i.id !== item.id)
+            };
+          }
+          const exists = prev.catalogItems.some((i) => i.id === item.id);
+          return {
+            ...prev,
+            catalogItems: exists
+              ? prev.catalogItems.map((i) => (i.id === item.id ? item : i))
+              : [item, ...prev.catalogItems]
+          };
+        });
+        triggerSyncPulse(
+          `Realtime Katalog: ${item.name} (${item.available ? 'Tersedia' : 'Habis'})`,
+          'blue',
+          item.id
+        );
+      },
+      onStatus: (status) => {
+        if (isMounted && status === 'SUBSCRIBED') {
+          triggerSyncPulse('Supabase Realtime Aktif & Tersambung', 'emerald', null);
+        }
+      }
+    });
+
+    // 3. Cross-tab localStorage fallback (when testing locally without Supabase)
     const handleStorage = (event) => {
       if (event.key === STORAGE_KEY && event.newValue) {
         try {
           const updated = JSON.parse(event.newValue);
           setDb(updated);
-          triggerSyncPulse('Sinkronisasi lintas tab diterima secara real-time', 'blue', null);
+          triggerSyncPulse('Sinkronisasi lintas tab diterima', 'blue', null);
         } catch (err) {
           console.error('Error parsing storage sync:', err);
         }
       }
     };
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [triggerSyncPulse]);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('storage', handleStorage);
+      if (unsubscribeRealtime) unsubscribeRealtime();
+    };
+  }, [persistAndBroadcast, triggerSyncPulse]);
 
   // Ensure selectedTicketId always points to a valid ticket
   useEffect(() => {
@@ -156,73 +304,54 @@ export function LadjuProvider({ children }) {
   const selectedTicket =
     db.activeTickets.find((t) => t.ticketId === selectedTicketId) || db.activeTickets[0] || null;
 
-  // Automatically align Staff Role with what Customer is currently accessing when autoAlignStaff is true
-  useEffect(() => {
-    if (!autoAlignStaff) return;
-    if (customerSection === 'CULINARY') {
-      setStaffRole('DAPOERKU');
-    } else if (customerSection === 'DISTRICT') {
-      setStaffRole('DISTRICT');
-    } else if (customerSection === 'WORKSHOP') {
-      setStaffRole('WORKSHOP');
-    } else if (customerSection === 'LOGISTICS') {
-      setStaffRole('LOGISTICS');
-    } else if (customerSection === 'HOME' || customerSection === 'SERVICE') {
-      if (selectedTicket?.personaType === 'vehicle_owner') {
-        setStaffRole('WORKSHOP');
-      } else {
-        setStaffRole('LOGISTICS');
-      }
-    }
-  }, [autoAlignStaff, customerSection, selectedTicket?.personaType]);
-
   // 1. Advance or rewind service step
   const advanceTicketStep = useCallback(
     (ticketId, delta) => {
+      const target = dbRef.current.activeTickets.find((t) => t.ticketId === ticketId);
+      if (!target) return;
+
       const timeNow = getNowWIB();
-      let updatedTicketName = ticketId;
-      let newStepTitle = '';
+      const maxStep = target.steps.length - 1;
+      const nextStepIndex = Math.max(0, Math.min(maxStep, target.stepIndex + delta));
+      const newStepTitle = target.steps[nextStepIndex];
+
+      let nextStatus = 'IN_PROGRESS';
+      let nextMinutes = target.estimatedMinutesLeft;
+
+      if (nextStepIndex === 0) {
+        nextStatus = 'WAITING';
+      } else if (nextStepIndex === maxStep) {
+        nextStatus = 'COMPLETED';
+        nextMinutes = 0;
+      } else {
+        nextStatus = 'IN_PROGRESS';
+        if (delta > 0 && nextMinutes > 10) {
+          nextMinutes = Math.max(5, nextMinutes - 10);
+        } else if (delta < 0 && target.status === 'COMPLETED') {
+          nextMinutes = 15;
+        }
+      }
+
+      const patch = {
+        stepIndex: nextStepIndex,
+        status: nextStatus,
+        estimatedMinutesLeft: nextMinutes,
+        updatedAt: timeNow
+      };
 
       persistAndBroadcast(
         (prev) => ({
           ...prev,
-          activeTickets: prev.activeTickets.map((ticket) => {
-            if (ticket.ticketId !== ticketId) return ticket;
-            updatedTicketName = ticket.customerName;
-            const maxStep = ticket.steps.length - 1;
-            const nextStepIndex = Math.max(0, Math.min(maxStep, ticket.stepIndex + delta));
-            newStepTitle = ticket.steps[nextStepIndex];
-
-            let nextStatus = 'IN_PROGRESS';
-            let nextMinutes = ticket.estimatedMinutesLeft;
-
-            if (nextStepIndex === 0) {
-              nextStatus = 'WAITING';
-            } else if (nextStepIndex === maxStep) {
-              nextStatus = 'COMPLETED';
-              nextMinutes = 0;
-            } else {
-              nextStatus = 'IN_PROGRESS';
-              if (delta > 0 && nextMinutes > 10) {
-                nextMinutes = Math.max(5, nextMinutes - 10);
-              } else if (delta < 0 && ticket.status === 'COMPLETED') {
-                nextMinutes = 15;
-              }
-            }
-
-            return {
-              ...ticket,
-              stepIndex: nextStepIndex,
-              status: nextStatus,
-              estimatedMinutesLeft: nextMinutes,
-              updatedAt: timeNow
-            };
-          })
+          activeTickets: prev.activeTickets.map((t) =>
+            t.ticketId === ticketId ? { ...t, ...patch } : t
+          )
         }),
-        `Tahap ${updatedTicketName} (${ticketId}) -> ${newStepTitle || 'Diperbarui'}`,
+        `Tahap ${target.customerName} (${ticketId}) -> ${newStepTitle || 'Diperbarui'}`,
         'amber',
         ticketId
       );
+
+      apiService.updateTicketFields(ticketId, patch);
     },
     [persistAndBroadcast]
   );
@@ -230,24 +359,26 @@ export function LadjuProvider({ children }) {
   // 2. Adjust estimated waiting time (-10 / +10 mins)
   const adjustTicketTime = useCallback(
     (ticketId, deltaMinutes) => {
+      const target = dbRef.current.activeTickets.find((t) => t.ticketId === ticketId);
+      if (!target) return;
+
       const timeNow = getNowWIB();
+      const nextMinutes = Math.max(0, target.estimatedMinutesLeft + deltaMinutes);
+      const patch = { estimatedMinutesLeft: nextMinutes, updatedAt: timeNow };
+
       persistAndBroadcast(
         (prev) => ({
           ...prev,
-          activeTickets: prev.activeTickets.map((ticket) => {
-            if (ticket.ticketId !== ticketId) return ticket;
-            const nextMinutes = Math.max(0, ticket.estimatedMinutesLeft + deltaMinutes);
-            return {
-              ...ticket,
-              estimatedMinutesLeft: nextMinutes,
-              updatedAt: timeNow
-            };
-          })
+          activeTickets: prev.activeTickets.map((t) =>
+            t.ticketId === ticketId ? { ...t, ...patch } : t
+          )
         }),
         `Estimasi waktu ${ticketId} dikoreksi ${deltaMinutes > 0 ? `+${deltaMinutes}` : deltaMinutes} menit`,
         'blue',
         ticketId
       );
+
+      apiService.updateTicketFields(ticketId, patch);
     },
     [persistAndBroadcast]
   );
@@ -255,34 +386,37 @@ export function LadjuProvider({ children }) {
   // 3. Toggle Mechanic / Staff Confirmation Alert on Customer Phone
   const toggleMechanicCall = useCallback(
     (ticketId, customNote) => {
+      const target = dbRef.current.activeTickets.find((t) => t.ticketId === ticketId);
+      if (!target) return;
+
       const timeNow = getNowWIB();
-      let isCalling = false;
-      let customerName = '';
+      const isCalling = !target.needConfirmation;
+      const note =
+        customNote ||
+        target.confirmationNote ||
+        'Mekanik/petugas membutuhkan konfirmasi langsung dari Anda di loket layanan.';
+
+      const patch = {
+        needConfirmation: isCalling,
+        confirmationNote: note,
+        updatedAt: timeNow
+      };
 
       persistAndBroadcast(
         (prev) => ({
           ...prev,
-          activeTickets: prev.activeTickets.map((ticket) => {
-            if (ticket.ticketId !== ticketId) return ticket;
-            isCalling = !ticket.needConfirmation;
-            customerName = ticket.customerName;
-            return {
-              ...ticket,
-              needConfirmation: isCalling,
-              confirmationNote:
-                customNote ||
-                ticket.confirmationNote ||
-                'Mekanik/petugas membutuhkan konfirmasi langsung dari Anda di loket layanan.',
-              updatedAt: timeNow
-            };
-          })
+          activeTickets: prev.activeTickets.map((t) =>
+            t.ticketId === ticketId ? { ...t, ...patch } : t
+          )
         }),
         isCalling
-          ? `Panggilan Konfirmasi dikirim ke HP ${customerName} (${ticketId})`
+          ? `Panggilan Konfirmasi dikirim ke HP ${target.customerName} (${ticketId})`
           : `Panggilan Konfirmasi ${ticketId} diselesaikan`,
         isCalling ? 'crimson' : 'emerald',
         ticketId
       );
+
+      apiService.updateTicketFields(ticketId, patch);
     },
     [persistAndBroadcast]
   );
@@ -291,19 +425,21 @@ export function LadjuProvider({ children }) {
   const acknowledgeMechanicCall = useCallback(
     (ticketId) => {
       const timeNow = getNowWIB();
+      const patch = { needConfirmation: false, updatedAt: timeNow };
+
       persistAndBroadcast(
         (prev) => ({
           ...prev,
-          activeTickets: prev.activeTickets.map((ticket) =>
-            ticket.ticketId === ticketId
-              ? { ...ticket, needConfirmation: false, updatedAt: timeNow }
-              : ticket
+          activeTickets: prev.activeTickets.map((t) =>
+            t.ticketId === ticketId ? { ...t, ...patch } : t
           )
         }),
         `Pelanggan (${ticketId}) mengonfirmasi segera menuju mekanik/petugas`,
         'emerald',
         ticketId
       );
+
+      apiService.updateTicketFields(ticketId, patch);
     },
     [persistAndBroadcast]
   );
@@ -312,24 +448,21 @@ export function LadjuProvider({ children }) {
   const requestStaffAssistance = useCallback(
     (ticketId, note = 'Pelanggan meminta bantuan petugas di kursi tunggu.') => {
       const timeNow = getNowWIB();
+      const patch = { needAssistance: true, assistanceNote: note, updatedAt: timeNow };
+
       persistAndBroadcast(
         (prev) => ({
           ...prev,
-          activeTickets: prev.activeTickets.map((ticket) =>
-            ticket.ticketId === ticketId
-              ? {
-                  ...ticket,
-                  needAssistance: true,
-                  assistanceNote: note,
-                  updatedAt: timeNow
-                }
-              : ticket
+          activeTickets: prev.activeTickets.map((t) =>
+            t.ticketId === ticketId ? { ...t, ...patch } : t
           )
         }),
         `Panggilan bantuan kursi dari ${ticketId} dikirim ke Dashboard Staf`,
         'amber',
         ticketId
       );
+
+      apiService.updateTicketFields(ticketId, patch);
     },
     [persistAndBroadcast]
   );
@@ -337,112 +470,102 @@ export function LadjuProvider({ children }) {
   const resolveStaffAssistance = useCallback(
     (ticketId) => {
       const timeNow = getNowWIB();
+      const patch = { needAssistance: false, assistanceNote: '', updatedAt: timeNow };
+
       persistAndBroadcast(
         (prev) => ({
           ...prev,
-          activeTickets: prev.activeTickets.map((ticket) =>
-            ticket.ticketId === ticketId
-              ? { ...ticket, needAssistance: false, assistanceNote: '', updatedAt: timeNow }
-              : ticket
+          activeTickets: prev.activeTickets.map((t) =>
+            t.ticketId === ticketId ? { ...t, ...patch } : t
           )
         }),
         `Permintaan bantuan kursi (${ticketId}) telah ditangani petugas`,
         'emerald',
         ticketId
       );
+
+      apiService.updateTicketFields(ticketId, patch);
     },
     [persistAndBroadcast]
   );
 
-  // 6. Place new F&B / District Retail Order from Customer View
-  // Smartly separates Culinary (Dapoerku/Jus) orders from District Retail orders so each goes ONLY to its proper Staff Unit!
+  // 6. Place new Order from Customer View
   const placeCustomerOrder = useCallback(
     ({ ticketId, items, paymentMethod }) => {
-      const timeNow = getNowWIB();
-      let createdIds = [];
-      let customerName = '';
+      const ticket = dbRef.current.activeTickets.find((t) => t.ticketId === ticketId);
+      if (!ticket) return '';
 
+      const timeNow = getNowWIB();
       const culinaryItems = items.filter((i) => i.group !== 'district');
       const districtItems = items.filter((i) => i.group === 'district');
 
+      const newOrdersToInsert = [];
+      const createdIds = [];
+      const uniqueSuffix = Date.now().toString().slice(-4);
+      let runningIndex = dbRef.current.fnbOrders.length + 1;
+
+      if (culinaryItems.length > 0) {
+        const ordId = `ORD-${String(runningIndex++).padStart(3, '0')}-${uniqueSuffix.slice(-2)}`;
+        createdIds.push(ordId);
+        newOrdersToInsert.push({
+          orderId: ordId,
+          orderScope: 'CULINARY',
+          ticketId: ticket.ticketId,
+          customerName: ticket.customerName,
+          vehicleNo: ticket.vehicleNo,
+          deliverySpot: ticket.waitingSpot,
+          items: culinaryItems.map((i) => ({
+            name: i.name,
+            qty: i.qty,
+            price: i.price,
+            category: i.category,
+            group: 'culinary'
+          })),
+          totalPrice: culinaryItems.reduce((acc, item) => acc + item.price * item.qty, 0),
+          paymentMethod,
+          status: 'RECEIVED',
+          createdAt: timeNow
+        });
+      }
+
+      if (districtItems.length > 0) {
+        const rtlId = `RTL-${String(runningIndex++).padStart(3, '0')}-${uniqueSuffix.slice(-2)}`;
+        createdIds.push(rtlId);
+        newOrdersToInsert.push({
+          orderId: rtlId,
+          orderScope: 'DISTRICT',
+          ticketId: ticket.ticketId,
+          customerName: ticket.customerName,
+          vehicleNo: ticket.vehicleNo,
+          deliverySpot: `Dimuat ke ${ticket.vehicleNo} (${ticket.waitingSpot})`,
+          items: districtItems.map((i) => ({
+            name: i.name,
+            qty: i.qty,
+            price: i.price,
+            category: i.category,
+            group: 'district'
+          })),
+          totalPrice: districtItems.reduce((acc, item) => acc + item.price * item.qty, 0),
+          paymentMethod,
+          status: 'RECEIVED',
+          createdAt: timeNow
+        });
+      }
+
       persistAndBroadcast(
-        (prev) => {
-          const ticket = prev.activeTickets.find((t) => t.ticketId === ticketId);
-          if (!ticket) return prev;
-          customerName = ticket.customerName;
-
-          const newOrdersToInsert = [];
-          let runningIndex = prev.fnbOrders.length + 1;
-
-          if (culinaryItems.length > 0) {
-            const ordId = `ORD-${String(runningIndex++).padStart(3, '0')}`;
-            createdIds.push(ordId);
-            newOrdersToInsert.push({
-              orderId: ordId,
-              orderScope: 'CULINARY',
-              ticketId: ticket.ticketId,
-              customerName: ticket.customerName,
-              vehicleNo: ticket.vehicleNo,
-              deliverySpot: ticket.waitingSpot,
-              items: culinaryItems.map((i) => ({
-                name: i.name,
-                qty: i.qty,
-                price: i.price,
-                category: i.category,
-                group: 'culinary'
-              })),
-              totalPrice: culinaryItems.reduce((acc, item) => acc + item.price * item.qty, 0),
-              paymentMethod,
-              status: 'RECEIVED',
-              createdAt: timeNow
-            });
-          }
-
-          if (districtItems.length > 0) {
-            const rtlId = `RTL-${String(runningIndex++).padStart(3, '0')}`;
-            createdIds.push(rtlId);
-            newOrdersToInsert.push({
-              orderId: rtlId,
-              orderScope: 'DISTRICT',
-              ticketId: ticket.ticketId,
-              customerName: ticket.customerName,
-              vehicleNo: ticket.vehicleNo,
-              deliverySpot: `Dimuat ke ${ticket.vehicleNo} (${ticket.waitingSpot})`,
-              items: districtItems.map((i) => ({
-                name: i.name,
-                qty: i.qty,
-                price: i.price,
-                category: i.category,
-                group: 'district'
-              })),
-              totalPrice: districtItems.reduce((acc, item) => acc + item.price * item.qty, 0),
-              paymentMethod,
-              status: 'RECEIVED',
-              createdAt: timeNow
-            });
-          }
-
-          return {
-            ...prev,
-            fnbOrders: [...newOrdersToInsert, ...prev.fnbOrders]
-          };
-        },
-        `Pesanan baru ${createdIds.join(' & ')} (${customerName}) masuk ke unit terkait`,
+        (prev) => ({
+          ...prev,
+          fnbOrders: [...newOrdersToInsert, ...prev.fnbOrders]
+        }),
+        `Pesanan baru ${createdIds.join(' & ')} (${ticket.customerName}) masuk ke unit terkait`,
         'emerald',
         createdIds[0]
       );
 
-      if (autoAlignStaff) {
-        if (districtItems.length > 0 && culinaryItems.length === 0) {
-          setStaffRole('DISTRICT');
-        } else {
-          setStaffRole('DAPOERKU');
-        }
-      }
-
+      apiService.createOrders(newOrdersToInsert);
       return createdIds.join(' & ');
     },
-    [persistAndBroadcast, autoAlignStaff]
+    [persistAndBroadcast]
   );
 
   // 7. Update F&B / District Order Status from Staff View
@@ -465,11 +588,13 @@ export function LadjuProvider({ children }) {
         nextStatus === 'COMPLETED' || nextStatus === 'DELIVERING' ? 'emerald' : 'amber',
         orderId
       );
+
+      apiService.updateOrderStatus(orderId, nextStatus);
     },
     [persistAndBroadcast]
   );
 
-  // 8. Register a new Vehicle / Logistics Ticket (Domain-specific for LOGISTICS vs WORKSHOP)
+  // 8. Register a new Vehicle / Logistics Ticket
   const registerNewTicket = useCallback(
     ({
       customerName,
@@ -487,8 +612,20 @@ export function LadjuProvider({ children }) {
 
       const steps =
         personaType === 'logistics'
-          ? ['Masuk Antrean', 'Parkir Dermaga', 'Proses Bongkar Muat', 'Cek Surat Jalan', 'Selesai']
-          : ['Masuk Antrean', 'Pengecekan & Servis', 'Ganti Oli/Sparepart', 'Uji Coba Akhir', 'Selesai'];
+          ? [
+              'Masuk Antrean & Registrasi DO',
+              'Parkir di Dermaga Bongkar Muat',
+              'Proses Bongkar Muat Semen',
+              'Verifikasi & Cek Fisik Surat Jalan',
+              'Selesai & Keluar Garasi'
+            ]
+          : [
+              'Masuk Antrean Pit Servis',
+              'Pengecekan Awal & Bongkar CVT',
+              'Ganti Oli Mesin & Kampas Rem',
+              'Uji Coba Kelayakan & Pembersihan',
+              'Selesai & Pengambilan Motor'
+            ];
 
       const newTicket = {
         ticketId: newTicketId,
@@ -512,7 +649,7 @@ export function LadjuProvider({ children }) {
         confirmationNote:
           personaType === 'logistics'
             ? 'Petugas Gudang memanggil ke Loket Dermaga: Mohon cek & tanda tangan Surat Jalan (DO).'
-            : 'Mekanik Bengkel memanggil: Mohon konfirmasi penggantian sparepart di loket bengkel.',
+            : 'Mekanik Bengkel memanggil: Mohon konfirmasi penggantian sparepart di loket servis.',
         needAssistance: false,
         assistanceNote: '',
         updatedAt: timeNow
@@ -529,12 +666,13 @@ export function LadjuProvider({ children }) {
       );
 
       setSelectedTicketId(newTicketId);
+      apiService.registerTicket(newTicket);
       return newTicketId;
     },
     [persistAndBroadcast]
   );
 
-  // 9. Add a new Catalog Item (Specific to Dapoerku/Jus or Toko Bangunan/Ritel Distrik)
+  // 9. Add a new Catalog Item
   const addCatalogItem = useCallback(
     ({ name, category, group, price, badge, desc, prepTime }) => {
       const prefix = group === 'culinary' ? 'FNB' : 'RTL';
@@ -565,45 +703,44 @@ export function LadjuProvider({ children }) {
         newId
       );
 
+      apiService.addCatalogItem(newItem);
       return newId;
     },
     [persistAndBroadcast]
   );
 
-  // 10. Toggle Catalog Item Availability (Tersedia / Habis)
+  // 10. Toggle Catalog Item Availability
   const toggleCatalogItemAvailability = useCallback(
     (itemId) => {
-      let itemName = '';
-      let nextAvailable = true;
+      const target = dbRef.current.catalogItems.find((i) => i.id === itemId);
+      if (!target) return;
+
+      const nextAvailable = target.available === false ? true : false;
       persistAndBroadcast(
         (prev) => ({
           ...prev,
-          catalogItems: prev.catalogItems.map((item) => {
-            if (item.id !== itemId) return item;
-            itemName = item.name;
-            nextAvailable = item.available === false ? true : false;
-            return {
-              ...item,
-              available: nextAvailable
-            };
-          })
+          catalogItems: prev.catalogItems.map((item) =>
+            item.id === itemId ? { ...item, available: nextAvailable } : item
+          )
         }),
-        `Stok "${itemName}" diubah menjadi ${nextAvailable ? 'TERSEDIA' : 'HABIS'}`,
+        `Stok "${target.name}" diubah menjadi ${nextAvailable ? 'TERSEDIA' : 'HABIS'}`,
         nextAvailable ? 'emerald' : 'amber',
         itemId
       );
+
+      apiService.updateCatalogStock(itemId, nextAvailable);
     },
     [persistAndBroadcast]
   );
 
-  // 11. Reset Demo Data to Initial Seed
+  // 11. Reset local state fallback
   const resetDemoData = useCallback(() => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_SEED_DATA));
     setDb(INITIAL_SEED_DATA);
     setSelectedTicketId('TRK-104');
     setCustomerSection('HOME');
     setStaffRole('LOGISTICS');
-    triggerSyncPulse('Data demo di-reset ke kondisi awal (Initial Seed Data)', 'blue', 'TRK-104');
+    triggerSyncPulse('Data lokal di-reset ke kondisi awal', 'blue', 'TRK-104');
   }, [triggerSyncPulse]);
 
   return (
@@ -642,9 +779,9 @@ export function LadjuProvider({ children }) {
 }
 
 export function useLadju() {
-  const ctx = useContext(LadjuContext);
-  if (!ctx) {
-    throw new Error('useLadju must be used inside a LadjuProvider');
+  const context = useContext(LadjuContext);
+  if (!context) {
+    throw new Error('useLadju must be used within a LadjuProvider');
   }
-  return ctx;
+  return context;
 }

@@ -29,6 +29,9 @@ import {
   Plus
 } from '@phosphor-icons/react';
 import { useLadju } from '../context/LadjuContext';
+import { useAuth } from '../context/AuthContext';
+import MitraLoginView from './staff/MitraLoginView';
+import { SignOut, UserCircle } from '@phosphor-icons/react';
 
 function formatRupiah(amount) {
   return new Intl.NumberFormat('id-ID', {
@@ -83,6 +86,11 @@ const STAFF_ROLES = [
 ];
 
 export default function StaffView({ isEmbeddedStage = false }) {
+  const { user, isAuthenticated, logout } = useAuth();
+
+  if (!isEmbeddedStage && !isAuthenticated) {
+    return <MitraLoginView />;
+  }
   const {
     db,
     selectedTicketId,
@@ -105,7 +113,11 @@ export default function StaffView({ isEmbeddedStage = false }) {
   } = useLadju();
 
   // 1. Dedicated Form State: Surat Jalan Bongkar Muat (Toko Bangunan & Logistik)
-  const [showLogisticsForm, setShowLogisticsForm] = useState(false);
+  const [showLogisticsForm, setShowLogisticsForm] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const p = new URLSearchParams(window.location.search);
+    return p.get('form') === 'logistics' || p.get('form') === 'do';
+  });
   const [logisticsForm, setLogisticsForm] = useState({
     customerName: '',
     vehicleNo: '',
@@ -115,7 +127,11 @@ export default function StaffView({ isEmbeddedStage = false }) {
   });
 
   // 2. Dedicated Form State: Material Baru Toko Bangunan
-  const [showBuildingItemForm, setShowBuildingItemForm] = useState(false);
+  const [showBuildingItemForm, setShowBuildingItemForm] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const p = new URLSearchParams(window.location.search);
+    return p.get('form') === 'building';
+  });
   const [buildingItemForm, setBuildingItemForm] = useState({
     name: '',
     price: 35000,
@@ -124,7 +140,11 @@ export default function StaffView({ isEmbeddedStage = false }) {
   });
 
   // 3. Dedicated Form State: Work Order Servis Motor (Bengkel Motor)
-  const [showWorkshopForm, setShowWorkshopForm] = useState(false);
+  const [showWorkshopForm, setShowWorkshopForm] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const p = new URLSearchParams(window.location.search);
+    return p.get('form') === 'workshop' || p.get('form') === 'workorder';
+  });
   const [workshopForm, setWorkshopForm] = useState({
     customerName: '',
     vehicleNo: '',
@@ -134,7 +154,11 @@ export default function StaffView({ isEmbeddedStage = false }) {
   });
 
   // 4. Dedicated Form State: Menu Baru Dapoerku & Jus Buah
-  const [showCulinaryForm, setShowCulinaryForm] = useState(false);
+  const [showCulinaryForm, setShowCulinaryForm] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const p = new URLSearchParams(window.location.search);
+    return p.get('form') === 'culinary' || p.get('form') === 'menu';
+  });
   const [culinaryForm, setCulinaryForm] = useState({
     name: '',
     category: 'Dapoerku',
@@ -145,7 +169,11 @@ export default function StaffView({ isEmbeddedStage = false }) {
   });
 
   // 5. Dedicated Form State: Produk Baru Toko Ritel Distrik
-  const [showDistrictItemForm, setShowDistrictItemForm] = useState(false);
+  const [showDistrictItemForm, setShowDistrictItemForm] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const p = new URLSearchParams(window.location.search);
+    return p.get('form') === 'district' || p.get('form') === 'product';
+  });
   const [districtItemForm, setDistrictItemForm] = useState({
     name: '',
     category: 'Toko Perkakas',
@@ -378,21 +406,7 @@ export default function StaffView({ isEmbeddedStage = false }) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedTicketId(ticket.ticketId);
-              setCustomerSection(ticket.personaType === 'logistics' ? 'LOGISTICS' : 'WORKSHOP');
-            }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-colors cursor-pointer ${
-              isFocusedOnMobile
-                ? 'bg-[#eff6ff] text-[#1d4ed8] border-[#93c5fd]'
-                : 'bg-white text-[#475569] border-[#cbd5e1] hover:bg-[#f1f5f9]'
-            }`}
-          >
-            <DeviceMobileCamera size={15} weight="bold" />
-            <span>{isFocusedOnMobile ? 'Aktif di Layar HP' : 'Tampilkan di HP Kiri'}</span>
-          </button>
+          
         </div>
 
         {/* Customer Assistance Call Alert */}
@@ -741,31 +755,32 @@ export default function StaffView({ isEmbeddedStage = false }) {
             <p className="text-sm text-[#475569] mt-1">{activeRoleMeta.desc}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setAutoAlignStaff((prev) => !prev)}
-              className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 border transition-all cursor-pointer ${
-                autoAlignStaff
-                  ? 'bg-[#eff6ff] text-[#1d4ed8] border-[#93c5fd]'
-                  : 'bg-[#f8fafc] text-[#475569] border-[#cbd5e1]'
-              }`}
-              title="Jika aktif, tampilan Staf otomatis berpindah mengikuti menu yang dibuka Pelanggan di sebelah kiri"
-            >
-              <LinkSimple size={16} weight="bold" />
-              <span>
-                Selaras Otomatis dgn Customer: {autoAlignStaff ? 'AKTIF' : 'MANUAL'}
-              </span>
-            </button>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {/* Realtime Live Sync Status Pill */}
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Realtime Sinkron</span>
+            </div>
+            
 
-            <button
-              type="button"
-              onClick={resetDemoData}
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-[#f1f5f9] hover:bg-[#fee2e2] text-[#334155] hover:text-[#dc2626] border border-[#cbd5e1] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <ArrowCounterClockwise size={16} weight="bold" />
-              <span>Reset Data</span>
-            </button>
+            {user && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0f172a] text-white border border-[#334155] text-xs">
+                <UserCircle size={18} weight="bold" className="text-[#60a5fa] shrink-0" />
+                <div className="leading-tight text-left">
+                  <span className="font-extrabold block truncate max-w-[140px]">{user.fullName || user.username}</span>
+                  <span className="text-[10px] text-[#94a3b8] block">{user.unitName || user.unitRole}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="ml-1 p-1 hover:bg-[#1e293b] rounded text-[#f87171] hover:text-[#ef4444] transition-colors"
+                  title="Keluar / Ganti Akun Mitra"
+                >
+                  <SignOut size={16} weight="bold" />
+                </button>
+              </div>
+            )}
+            
           </div>
         </div>
 
@@ -775,7 +790,7 @@ export default function StaffView({ isEmbeddedStage = false }) {
           aria-label="Pilih Peran / Unit Staf Kawasan Ladju"
           className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 pt-2 border-t border-[#e2e8f0]"
         >
-          {STAFF_ROLES.map((role) => {
+          {(user && user.unitRole !== 'ADMIN_ALL' ? STAFF_ROLES.filter(r => r.key === user.unitRole) : STAFF_ROLES).map((role) => {
             const IconComp = role.icon;
             const active = staffRole === role.key;
             return (

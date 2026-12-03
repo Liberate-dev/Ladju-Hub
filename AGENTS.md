@@ -1,7 +1,7 @@
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **LadjuHub** (276 symbols, 309 relationships, 0 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **Ladju-Hub** (471 symbols, 683 relationships, 25 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 
@@ -24,10 +24,10 @@ This project is indexed by GitNexus as **LadjuHub** (276 symbols, 309 relationsh
 
 | Resource | Use for |
 |----------|---------|
-| `gitnexus://repo/LadjuHub/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/LadjuHub/clusters` | All functional areas |
-| `gitnexus://repo/LadjuHub/processes` | All execution flows |
-| `gitnexus://repo/LadjuHub/process/{name}` | Step-by-step execution trace |
+| `gitnexus://repo/Ladju-Hub/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/Ladju-Hub/clusters` | All functional areas |
+| `gitnexus://repo/Ladju-Hub/processes` | All execution flows |
+| `gitnexus://repo/Ladju-Hub/process/{name}` | Step-by-step execution trace |
 
 ## CLI
 

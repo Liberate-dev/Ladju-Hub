@@ -6,16 +6,20 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "render": "node scripts/capture-hd.js"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "framer-motion": "^14.14.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.4",
     "@vitejs/plugin-react": "^4.3.4",
+    "puppeteer-core": "^25.16.0",
     "tailwindcss": "^4.1.4",
     "vite": "^6.2.0"
   }

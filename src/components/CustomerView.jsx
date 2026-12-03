@@ -30,6 +30,8 @@ import {
   Package
 } from '@phosphor-icons/react';
 import { useLadju } from '../context/LadjuContext';
+import CustomerIntroModal from './intro/CustomerIntroModal';
+import { Sparkle } from '@phosphor-icons/react';
 
 function formatRupiah(amount) {
   return new Intl.NumberFormat('id-ID', {
@@ -133,6 +135,13 @@ export default function CustomerView({ isEmbeddedStage = false }) {
   const [paymentMethod, setPaymentMethod] = useState('TUNAI (Bayar di Kursi)');
   const [orderSuccessToast, setOrderSuccessToast] = useState(null);
   const [highlightCard, setHighlightCard] = useState(false);
+  const [showIntro, setShowIntro] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const seen = localStorage.getItem('ladju_intro_seen');
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('intro') === 'true') return true;
+    return !seen && !isEmbeddedStage;
+  });
 
   // Sync default payment method with persona preference (Pak Anton -> Tunai, Mbak Sari -> QRIS)
   useEffect(() => {
@@ -345,11 +354,11 @@ export default function CustomerView({ isEmbeddedStage = false }) {
 
   return (
     <div
-      className={`w-full flex flex-col min-h-[720px] ${
+      className={`w-full flex flex-col min-h-screen ${
         isEmbeddedStage
           ? 'max-w-full'
-          : 'max-w-[430px] mx-auto sm:my-6 sm:rounded-3xl sm:border sm:border-[#cbd5e1] sm:shadow-lg overflow-hidden'
-      } bg-[#f8fafc] text-[#0f172a] relative`}
+          : 'max-w-[430px] mx-auto sm:my-4 sm:rounded-[36px] sm:border-2 sm:border-[#cbd5e1] sm:shadow-2xl'
+      } bg-[#f8fafc] text-[#0f172a] relative pb-24 overflow-x-hidden`}
     >
       {/* 1. Top Header & Quick Persona Switcher + Quick Pesanan Access */}
       <div className="bg-[#0f172a] text-white px-4 pt-4 pb-3.5 shrink-0">
@@ -548,134 +557,122 @@ export default function CustomerView({ isEmbeddedStage = false }) {
               </div>
             </div>
 
-            {/* Primary Portal Doors (4 Fasilitas Utama + Pesanan) */}
-            <div className="space-y-3">
-              <h3 className="text-base font-extrabold text-[#0f172a]">
-                Fasilitas &amp; Layanan Kawasan Ladju
+            {/* Primary Portal Doors (Compact 2x2 Grid) */}
+            <div>
+              <h3 className="text-sm font-extrabold text-[#0f172a] mb-2 px-1">
+                Layanan Utama Kawasan
               </h3>
-
-              {/* Door 1: Bengkel Motor */}
-              <button
-                type="button"
-                onClick={() => {
-                  const wsTicket = db.activeTickets.find((t) => t.personaType === 'vehicle_owner');
-                  if (wsTicket) setSelectedTicketId(wsTicket.ticketId);
-                  setCustomerSection('WORKSHOP');
-                }}
-                className="w-full text-left bg-white hover:bg-[#eff6ff]/60 rounded-2xl border-2 border-[#1d4ed8] p-4 transition-all active:scale-[0.99] cursor-pointer"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#1d4ed8] text-white flex items-center justify-center shrink-0">
-                    <Wrench size={26} weight="bold" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-lg font-extrabold text-[#0f172a]">
-                        Bengkel Motor
-                      </span>
-                      <CaretRight size={20} weight="bold" className="text-[#1d4ed8] shrink-0" />
+              <div className="grid grid-cols-2 gap-2.5">
+                {/* Door 1: Bengkel Motor */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const wsTicket = db.activeTickets.find((t) => t.personaType === 'vehicle_owner');
+                    if (wsTicket) setSelectedTicketId(wsTicket.ticketId);
+                    setCustomerSection('WORKSHOP');
+                  }}
+                  className="text-left bg-white hover:bg-blue-50/50 rounded-2xl border border-slate-200 hover:border-blue-400 p-3 flex flex-col justify-between shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                      <Wrench size={22} weight="bold" />
                     </div>
-                    <p className="text-base text-[#475569] mt-0.5 leading-snug">
-                      Servis berkala CVT, ganti oli mesin, kampas rem &amp; perawatan pit mekanik.
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">
+                      Live Pit
+                    </span>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-extrabold text-[#0f172a] leading-tight">
+                      Bengkel Motor
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                      Servis, oli & rem
                     </p>
-                    <div className="mt-2.5 inline-flex items-center gap-2 text-xs font-bold text-[#1e40af] bg-[#eff6ff] px-2.5 py-1 rounded-full">
-                      <span>Pantau live antrean &amp; panggil mekanik</span>
-                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
 
-              {/* Door 2: Logistik & Bongkar Muat */}
-              <button
-                type="button"
-                onClick={() => {
-                  const logTicket = db.activeTickets.find((t) => t.personaType === 'logistics');
-                  if (logTicket) setSelectedTicketId(logTicket.ticketId);
-                  setCustomerSection('LOGISTICS');
-                }}
-                className="w-full text-left bg-white hover:bg-[#eff6ff]/60 rounded-2xl border-2 border-[#0f172a] p-4 transition-all active:scale-[0.99] cursor-pointer"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#0f172a] text-white flex items-center justify-center shrink-0">
-                    <Truck size={26} weight="bold" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-lg font-extrabold text-[#0f172a]">
-                        Dermaga Logistik (Bongkar Muat)
-                      </span>
-                      <CaretRight size={20} weight="bold" className="text-[#0f172a] shrink-0" />
+                {/* Door 2: Logistik */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const logTicket = db.activeTickets.find((t) => t.personaType === 'logistics');
+                    if (logTicket) setSelectedTicketId(logTicket.ticketId);
+                    setCustomerSection('LOGISTICS');
+                  }}
+                  className="text-left bg-white hover:bg-slate-100/60 rounded-2xl border border-slate-200 hover:border-slate-500 p-3 flex flex-col justify-between shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                      <Truck size={22} weight="bold" />
                     </div>
-                    <p className="text-base text-[#475569] mt-0.5 leading-snug">
-                      Dermaga Toko Bahan Bangunan: bongkar muat semen, besi beton &amp; cek Surat Jalan (DO).
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">
+                      Dermaga
+                    </span>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-extrabold text-[#0f172a] leading-tight">
+                      Bongkar Muat
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                      Semen & surat jalan
                     </p>
-                    <div className="mt-2.5 inline-flex items-center gap-2 text-xs font-bold text-[#334155] bg-[#f1f5f9] px-2.5 py-1 rounded-full">
-                      <span>Pantau tahapan dermaga &amp; koordinasi loket</span>
-                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
 
-              {/* Door 3: Dapoerku & Jus Buah */}
-              <button
-                type="button"
-                onClick={() => {
-                  setCulinaryFilter('ALL');
-                  setCustomerSection('CULINARY');
-                }}
-                className="w-full text-left bg-white hover:bg-[#fffbeb]/40 rounded-2xl border border-[#cbd5e1] hover:border-[#d97706] p-4 transition-all active:scale-[0.99] cursor-pointer"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#d97706] text-white flex items-center justify-center shrink-0">
-                    <ForkKnife size={26} weight="bold" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-lg font-extrabold text-[#0f172a]">
-                        Dapoerku &amp; Jus Buah
-                      </span>
-                      <CaretRight size={20} weight="bold" className="text-[#d97706] shrink-0" />
+                {/* Door 3: Dapoerku & Jus */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCulinaryFilter('ALL');
+                    setCustomerSection('CULINARY');
+                  }}
+                  className="text-left bg-white hover:bg-amber-50/50 rounded-2xl border border-slate-200 hover:border-amber-400 p-3 flex flex-col justify-between shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+                      <ForkKnife size={22} weight="bold" />
                     </div>
-                    <p className="text-base text-[#475569] mt-0.5 leading-snug">
-                      Pesan makan siang hangat &amp; jus segar, diantar langsung ke{' '}
-                      <strong className="text-[#0f172a]">{selectedTicket.waitingSpot}</strong>.
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                      Antar Kursi
+                    </span>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-extrabold text-[#0f172a] leading-tight">
+                      Dapoerku &amp; Jus
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                      Ayam kremes, jus buah
                     </p>
-                    <div className="mt-2 inline-flex items-center gap-2 text-xs font-extrabold text-[#b45309] bg-[#fef3c7] px-2.5 py-1 rounded-full">
-                      <span>Terhubung langsung ke Dapur Dapoerku</span>
-                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
 
-              {/* Door 4: Toko Ritel & Bahan Bangunan */}
-              <button
-                type="button"
-                onClick={() => {
-                  setDistrictFilter('ALL');
-                  setCustomerSection('DISTRICT');
-                }}
-                className="w-full text-left bg-white hover:bg-[#ecfdf5]/40 rounded-2xl border border-[#cbd5e1] hover:border-[#059669] p-4 transition-all active:scale-[0.99] cursor-pointer"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#059669] text-white flex items-center justify-center shrink-0">
-                    <Storefront size={26} weight="bold" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-lg font-extrabold text-[#0f172a]">
-                        Toko Ritel &amp; Bahan Bangunan
-                      </span>
-                      <CaretRight size={20} weight="bold" className="text-[#059669] shrink-0" />
+                {/* Door 4: Toko Ritel */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDistrictFilter('ALL');
+                    setCustomerSection('DISTRICT');
+                  }}
+                  className="text-left bg-white hover:bg-emerald-50/50 rounded-2xl border border-slate-200 hover:border-emerald-400 p-3 flex flex-col justify-between shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                      <Storefront size={22} weight="bold" />
                     </div>
-                    <p className="text-base text-[#475569] mt-0.5 leading-snug">
-                      Belanja Toko Perkakas, Toko Bahan Bangunan, Ayam &amp; Telur, serta Air Isi Ulang.
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                      Muat Mobil
+                    </span>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-extrabold text-[#0f172a] leading-tight">
+                      Toko Ritel &amp; Toko
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                      Perkakas, galon, telur
                     </p>
-                    <div className="mt-2 inline-flex items-center gap-2 text-xs font-extrabold text-[#047857] bg-[#d1fae5] px-2.5 py-1 rounded-full">
-                      <span>Barang langsung dimuat ke kendaraan saat selesai</span>
-                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+              </div>
             </div>
 
             {/* 8 Family Business Units Directory Grid */}
@@ -686,7 +683,7 @@ export default function CustomerView({ isEmbeddedStage = false }) {
               <p className="text-sm text-[#475569] mb-3">
                 Ketuk unit bisnis untuk langsung membuka layanannya:
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 {DISTRICT_ECOSYSTEM_UNITS.map((unit) => {
                   const IconComp = unit.icon;
                   return (
@@ -708,7 +705,7 @@ export default function CustomerView({ isEmbeddedStage = false }) {
                         }
                         setCustomerSection(unit.target);
                       }}
-                      className="min-h-[48px] p-2.5 rounded-xl border border-[#e2e8f0] hover:border-[#94a3b8] bg-[#f8fafc] flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                      className="p-2 rounded-xl border border-slate-200 hover:border-blue-400 bg-white flex flex-col items-center text-center transition-all active:scale-95 cursor-pointer"
                     >
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${unit.color}`}
@@ -1588,7 +1585,7 @@ export default function CustomerView({ isEmbeddedStage = false }) {
 
       {/* Floating Cart Bar when user has items in cart and isn't on ORDERS screen */}
       {cartTotalQty > 0 && customerSection !== 'ORDERS' && (
-        <div className="sticky bottom-16 z-20 px-4 pb-2">
+        <div className="fixed bottom-[68px] left-0 right-0 max-w-[430px] mx-auto z-30 px-3 pb-1">
           <button
             type="button"
             onClick={() => setCustomerSection('ORDERS')}
@@ -1611,7 +1608,7 @@ export default function CustomerView({ isEmbeddedStage = false }) {
       {/* Sticky Bottom App Navigation Bar (5 Fasilitas Kawasan Langsung & Mandiri) */}
       <nav
         aria-label="Navigasi Menu Kawasan Ladju"
-        className="sticky bottom-0 z-20 bg-white border-t border-[#cbd5e1] px-1 py-1.5 grid grid-cols-5 gap-1 shadow-lg"
+        className="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-1 py-1.5 grid grid-cols-5 gap-1 shadow-[0_-6px_20px_rgba(0,0,0,0.08)]"
       >
         {[
           {
